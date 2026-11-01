@@ -945,9 +945,36 @@ header{background:rgba(8,8,8,.96);border-color:#242424;backdrop-filter:blur(18px
 .gchat-form{padding:10px;border-top:1px solid #292929;display:grid;grid-template-columns:1fr auto;gap:7px}.gchat-form input{min-width:0;background:#141414;color:#eee;border:1px solid #333;border-radius:8px;padding:10px;font:12px inherit;outline:none}.gchat-form button{background:#eee;color:#111;border:0;border-radius:8px;padding:0 13px;font-weight:700;cursor:pointer}.gchat-name{padding:8px 10px 0;color:#888;font-size:10px}.gchat-error{color:#f88;padding:0 10px 8px;font-size:10px;min-height:14px}
 @media(max-width:650px){.boot-terminal{top:14px;left:14px}.sigma-faller{left:calc(50% - 115px)}.cat-faller{left:calc(50% + 12px)}#hohoGuestChat{right:10px;bottom:78px}}
 @media(prefers-reduced-motion:reduce){.boot-faller{animation:none!important;opacity:1}.zone-item{animation:none!important}}
+
+/* HOHO monochrome black/silver finish */
+body.dark-theme {
+  --bg:#050505;--bg-2:#0b0b0b;--bg-3:#141414;--text:#f2f2f2;--text-dim:#a5a5a5;
+  --text-dim-2:#d0d0d0;--card:#101010;--card-hover:#191919;--card-border:#292929;
+  --card-border-hover:#626262;--input-bg:#101010;--input-border:#333;--input-border-focus:#ddd;
+  --shadow:rgba(0,0,0,.65);--shadow-glow:rgba(255,255,255,.035);--accent:#eee;
+  --accent-2:#aaa;--accent-glow:rgba(255,255,255,.06);--ring:rgba(255,255,255,.15);--meteor-color:#eee;
+}
+body.dark-theme #hohoSidebar,body.dark-theme .hoho-topbar,body.dark-theme header{background:#080808!important;border-color:#242424!important}
+body.dark-theme .hoho-nav-label{color:#777!important}
+body.dark-theme .hoho-nav-item{color:#aaa!important}
+body.dark-theme .hoho-nav-item:hover{background:#171717!important;color:#fff!important}
+body.dark-theme .hoho-nav-item.active{background:linear-gradient(90deg,#242424,#111)!important;border-color:#444!important;color:#fff!important}
+body.dark-theme .zone-item{background:linear-gradient(155deg,#171717,#090909)!important;border-color:#292929!important;box-shadow:0 5px 18px #0009!important}
+body.dark-theme .zone-item:hover{border-color:#888!important;box-shadow:0 12px 28px #000!important}
+body.dark-theme .zone-item img{background:#111!important;border-color:#292929!important}
+body.dark-theme .zone-item button{color:#ddd!important}
+body.dark-theme .zone-item:hover button{color:#fff!important}
+body.dark-theme .genre-heading,body.dark-theme details summary{color:#eee!important}
+body.dark-theme .genre-heading svg{stroke:#bbb!important}
+body.dark-theme #allSummary{border-color:#292929!important}
+body.dark-theme .carousel-arrow{background:#111!important;border-color:#444!important;color:#eee!important}
+body.dark-theme .carousel-arrow:hover{background:#292929!important}
+body.dark-theme .empty-msg{background:#0c0c0c!important;border-color:#333!important;color:#aaa!important}
+body.dark-theme .search-wrap input,body.dark-theme input,body.dark-theme select{background:#111!important;color:#eee!important;border-color:#333!important}
+
 </style>
 </head>
-<body>
+<body class="dark-theme">
 <div id="hohoBoot" aria-live="polite">
   <div class="boot-terminal">
     <div class="boot-brand">HOHO GAMES <span>/ SYSTEM STARTUP</span></div>
@@ -1221,7 +1248,7 @@ header{background:rgba(8,8,8,.96);border-color:#242424;backdrop-filter:blur(18px
     const toggle = document.getElementById('themeToggle');
     const icon = document.getElementById('themeIcon');
     const saved = localStorage.getItem('theme');
-    if (saved === 'dark') {
+    if (saved !== 'light') {
         document.body.classList.add('dark-theme');
         updateIcon(true);
     }
@@ -1306,6 +1333,7 @@ async function listZones() {
         const json = await response.json();
         zones = json;
         if (zones[0]) zones[0].featured = true;
+        zones.sort((a, b) => Number(b.id) - Number(a.id)); // newest game IDs first
 
         displayFeaturedZones(zones.filter(z => z.featured).concat(zones.filter(z => !z.featured && z.url && !z.url.startsWith('http')).slice(0, 24)));
         populateGenreSections(zones);
