@@ -384,6 +384,24 @@ main {
 #zoneAuthor { color: var(--muted); font-size: 12px; text-decoration: none; }
 #zoneAuthor:hover { color: var(--text); }
 .zone-controls { display: flex; gap: 6px; flex-wrap: wrap; }
+.zone-controls .chat-launch {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.22);
+    background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.045));
+    box-shadow: inset 0 1px rgba(255,255,255,.18), 0 5px 18px rgba(0,0,0,.25);
+    backdrop-filter: blur(12px);
+    animation: chatGlow 2.8s ease-in-out infinite;
+}
+.zone-controls .chat-launch:hover { border-color: rgba(255,255,255,.58); background: rgba(255,255,255,.2); }
+.chat-launch svg { width: 15px; height: 15px; }
+@keyframes chatGlow {
+    0%, 100% { box-shadow: inset 0 1px rgba(255,255,255,.18), 0 5px 18px rgba(0,0,0,.25); }
+    50% { box-shadow: inset 0 1px rgba(255,255,255,.25), 0 0 20px rgba(255,255,255,.12); }
+}
 .zone-controls button, .btn {
     background: var(--text);
     color: var(--bg);
@@ -652,6 +670,10 @@ footer {
             </div>
             <div class="zone-controls">
                 <button onclick="fullscreenZone()">Fullscreen</button>
+                <button class="chat-launch" onclick="openChatTab()" aria-label="Open chat in a new tab">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01"/></svg>
+                    Chat
+                </button>
                 <button onclick="aboutBlank()">New Tab</button>
                 <button onclick="downloadZone()">Download</button>
                 <button onclick="closeZone()">Close</button>
@@ -976,6 +998,21 @@ function openZone(file) {
         next.searchParams.set("id", file.id);
         history.pushState(null, "", next.toString());
     }).catch(error => alert("Failed to load zone: " + error));
+}
+
+function openChatTab() {
+    const chatWindow = window.open("about:blank", "_blank");
+    if (!chatWindow) {
+        alert("Please allow pop-ups to open the chat in a new tab.");
+        return;
+    }
+
+    chatWindow.document.open();
+    chatWindow.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#070707"><title>Opening chat…</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 38%,#191919,#050505 68%);color:#f5f5f5;font:14px ui-sans-serif,system-ui,sans-serif}.loader{text-align:center;animation:appear .5s ease both}.icon{width:76px;height:76px;margin:0 auto 22px;display:grid;place-items:center;border:1px solid #ffffff24;border-radius:25px;background:linear-gradient(145deg,#ffffff18,#ffffff04);box-shadow:inset 0 1px #ffffff24,0 12px 45px #000;backdrop-filter:blur(16px);animation:float 2s ease-in-out infinite}.icon svg{width:31px;height:31px}h1{margin:0 0 8px;font-size:22px;letter-spacing:-.04em}p{margin:0;color:#999}.bar{width:170px;height:2px;margin:25px auto 0;overflow:hidden;border-radius:4px;background:#292929}.bar i{display:block;width:35%;height:100%;background:#fff;animation:slide 1s ease-in-out infinite}@keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes float{50%{transform:translateY(-5px);box-shadow:inset 0 1px #ffffff24,0 0 32px #ffffff19}}@keyframes slide{from{transform:translateX(-120%)}to{transform:translateX(400%)}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important}}</style></head><body><main class="loader"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01"/></svg></div><h1>Opening chat</h1><p>Getting the lobby ready…</p><div class="bar"><i></i></div></main></body></html>`);
+    chatWindow.document.close();
+    window.setTimeout(() => {
+        if (!chatWindow.closed) chatWindow.location.href = new URL("chat.html", location.href).href;
+    }, 3000);
 }
 
 function aboutBlank() {
