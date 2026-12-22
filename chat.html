@@ -2584,45 +2584,35 @@
         throw error;
       }
 
+      // Request the default mic immediately while the user's call/answer click
+      // is still active. Enumerating devices first can block permission prompts
+      // in mobile browsers and embedded pages.
       let lastError;
-      let inputs = [];
-      try {
-        inputs = (await devices.enumerateDevices()).filter(device => device.kind === 'audioinput');
-      } catch (error) {
-        console.warn('Could not enumerate audio inputs before requesting access:', error);
-      }
-
-      // Start with the browser's actual default input. Some browsers report
-      // NotFound for optional processing constraints even when a mic is present.
       try {
         return await devices.getUserMedia({ audio: true });
       } catch (error) {
         lastError = error;
-        if (error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) throw error;
+        if (error && ['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(error.name)) throw error;
       }
 
-      // Permission may reveal device IDs only after the first capture attempt.
+      let inputs = [];
       try {
-        const refreshed = (await devices.enumerateDevices()).filter(device => device.kind === 'audioinput' && device.deviceId);
-        const knownIds = new Set(inputs.map(device => device.deviceId).filter(Boolean));
-        refreshed.forEach(device => { if (!knownIds.has(device.deviceId)) inputs.push(device); });
+        inputs = (await devices.enumerateDevices()).filter(device => device.kind === 'audioinput' && device.deviceId);
       } catch (error) {
-        console.warn('Could not enumerate audio inputs after requesting access:', error);
+        console.warn('Could not enumerate audio inputs after the default mic request failed:', error);
       }
 
-      // If the OS/browser default input is stale, explicitly try each exposed mic.
+      // Retry exposed inputs in case the browser's default device is stale.
       for (const input of inputs) {
-        if (!input.deviceId) continue;
         try {
           return await devices.getUserMedia({ audio: { deviceId: { exact: input.deviceId } } });
         } catch (error) {
           lastError = error;
-          if (error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) throw error;
+          if (error && ['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(error.name)) throw error;
         }
       }
 
-      // Last compatibility fallback for browsers that need their audio
-      // processing constraints explicitly supplied.
+      // Some browsers only accept a fully specified audio constraint set.
       try {
         return await devices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       } catch (error) {
@@ -2641,7 +2631,7 @@
 
     function micError(e) {
       const n = e && e.name;
-      if (n === 'NotAllowedError' || n === 'SecurityError') return 'Microphone access is blocked. Check this site’s browser permission and your operating system’s microphone privacy setting; embedded pages also need microphone permission from the host.';
+      if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return 'Microphone access was denied. Check this site’s browser permission and your operating system’s microphone privacy setting; if this page is embedded, the host must also allow microphone access.';
       if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'ConstraintNotSatisfiedError') {
         return e && e.audioInputCount > 0
           ? 'The browser detected ' + e.audioInputCount + ' microphone input(s) but could not open one. Check that the selected mic is enabled, disconnect/reconnect it, and close other apps using it.'
