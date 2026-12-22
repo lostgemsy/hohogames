@@ -627,6 +627,17 @@
     .groups-header { padding: .85rem 1.25rem .35rem; color: var(--text-dimmer); font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
     .group-create-btn { border: 1px solid var(--border-light); background: var(--surface-2); color: var(--text); padding: .35rem .55rem; border-radius: 8px; font: inherit; font-size: .68rem; font-weight: 700; cursor: pointer; }
     .group-create-btn:hover { border-color: var(--accent); }
+    .voice-group-create-btn { border-color: rgba(34,197,94,.45); color: var(--success); }
+    .voice-group-create-btn:hover { border-color: var(--success); background: rgba(34,197,94,.1); }
+    .call-video-grid { width: min(100%, 900px); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: .75rem; }
+    .call-video-grid[hidden] { display: none !important; }
+    .call-video-tile { position: relative; min-height: 180px; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--border-light); border-radius: 16px; background: #09090d; }
+    .call-video-tile video { width: 100%; height: 100%; object-fit: cover; background: #09090d; }
+    .call-video-tile.local video { transform: scaleX(-1); }
+    .call-video-name { position: absolute; left: .65rem; bottom: .6rem; max-width: calc(100% - 1.3rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .3rem .55rem; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; background: rgba(0,0,0,.68); color: #fff; font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; }
+    .call-video-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-dim); font-size: .82rem; pointer-events: none; }
+    .call-video-empty[hidden] { display: none; }
+    @media (max-width: 500px) { .call-video-tile { min-height: 130px; } }
     .group-picker { display: flex; flex-direction: column; gap: .4rem; max-height: 220px; overflow-y: auto; margin: .6rem 0 1rem; }
     .group-picker label { display: flex; align-items: center; gap: .6rem; padding: .6rem .7rem; background: var(--surface-2); border-radius: 9px; font-size: .85rem; cursor: pointer; }
     .group-picker input { accent-color: var(--accent); }
@@ -1451,6 +1462,7 @@
         </div>
         <div style="display:flex;align-items:center;gap:.35rem;">
         <button class="group-create-btn" id="createGroupBtn" type="button" title="Create a group chat">＋ Group</button>
+        <button class="group-create-btn voice-group-create-btn" id="createVoiceGroupBtn" type="button" title="Start a group voice call">＋ Voice</button>
         <button class="add-friend-btn" id="addFriendBtn" title="Add friend" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/>
@@ -1913,6 +1925,15 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="voiceGroupModal">
+    <div class="modal">
+      <div class="modal-header"><h2 id="voiceGroupModalTitle">Start a group voice call</h2><button class="modal-close" id="voiceGroupModalClose" type="button" aria-label="Close voice call dialog">×</button></div>
+      <p class="profile-photo-help" id="voiceGroupModalHelp">Choose friends to invite. They can accept and join the call.</p>
+      <div class="group-picker" id="voiceGroupFriendPicker"></div>
+      <button class="admin-primary-btn" id="voiceGroupModalSubmit" type="button">Start call &amp; invite</button>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="pollModal">
     <div class="modal">
       <div class="modal-header"><h2>Create a poll</h2><button class="modal-close" id="pollClose" type="button" aria-label="Close poll composer">×</button></div>
@@ -1946,8 +1967,14 @@
   <div class="voice-call-bar" id="voiceCallBar" role="status" aria-live="polite" hidden>
     <div class="incoming-call-avatar" id="voiceCallAvatar" aria-hidden="true">☎</div>
     <div class="voice-call-info"><div class="voice-call-status" id="voiceCallStatus">Connecting…</div><div class="voice-call-timer" id="voiceCallTimer">00:00</div></div>
+    <div class="call-video-grid" id="callVideoGrid" hidden>
+      <div class="call-video-tile local" id="localCallVideoTile"><video id="localCallVideo" autoplay playsinline muted></video><span class="call-video-empty" id="localCallVideoEmpty">Your camera is off</span><button class="call-video-name" id="localCallVideoName" type="button">You</button></div>
+      <div id="remoteCallVideoTiles" style="display:contents;"></div>
+    </div>
     <div class="voice-call-controls">
       <button class="voice-call-btn" id="voiceCallMute" type="button">Mute</button>
+      <button class="voice-call-btn" id="voiceCallCamera" type="button" aria-pressed="false">Turn camera on</button>
+      <button class="voice-call-btn" id="voiceCallInvite" type="button" hidden>＋ Invite</button>
       <button class="voice-call-btn call-enable-audio" id="voiceCallEnableAudio" type="button">Enable audio</button>
       <button class="voice-call-btn hangup" id="voiceCallHangup" type="button" aria-label="Hang up">Hang up</button>
     </div>
@@ -2080,6 +2107,13 @@
     const groupPickerLabel = $('groupPickerLabel');
     const groupFriendPicker = $('groupFriendPicker');
     const groupModalSubmit = $('groupModalSubmit');
+    const createVoiceGroupBtn = $('createVoiceGroupBtn');
+    const voiceGroupModal = $('voiceGroupModal');
+    const voiceGroupModalTitle = $('voiceGroupModalTitle');
+    const voiceGroupModalHelp = $('voiceGroupModalHelp');
+    const voiceGroupFriendPicker = $('voiceGroupFriendPicker');
+    const voiceGroupModalSubmit = $('voiceGroupModalSubmit');
+    const voiceGroupModalClose = $('voiceGroupModalClose');
     const inviteGroupBtn = $('inviteGroupBtn');
     const globalRefreshBtn = $('globalRefreshBtn');
     const themeSelect = $('themeSelect');
@@ -2823,6 +2857,7 @@
 
     async function logout() {
       if (activeVoiceCall) await endVoiceCall('hangup', false, true);
+      if (groupVoiceCall) await leaveGroupVoiceCall(true);
       if (incomingVoiceCall) await dismissIncomingCall('hangup', true);
       stopWatchingCallInbox();
       clearInterval(autoClickerTimer);
@@ -2897,6 +2932,7 @@
       closeModal(profileModal);
       closeModal(stickerModal);
       closeModal(groupModal);
+      closeModal(voiceGroupModal);
       closeModal(confirmModal);
       closeModal(pollModal);
       activeProfileKey = '';
@@ -5333,6 +5369,7 @@
         closeModal(profileModal);
         closeModal(stickerModal);
         closeModal(groupModal);
+        closeModal(voiceGroupModal);
         closeModal(confirmModal);
         closeModal(pollModal);
         closeSidebar();
@@ -5721,6 +5758,13 @@
     const voiceCallEnableAudio = $('voiceCallEnableAudio');
     const voiceCallAvatar = $('voiceCallAvatar');
     const voiceRemoteAudio = $('voiceRemoteAudio');
+    const voiceCallCamera = $('voiceCallCamera');
+    const voiceCallInvite = $('voiceCallInvite');
+    const callVideoGrid = $('callVideoGrid');
+    const localCallVideo = $('localCallVideo');
+    const localCallVideoEmpty = $('localCallVideoEmpty');
+    const remoteCallVideoTiles = $('remoteCallVideoTiles');
+    const localCallVideoName = $('localCallVideoName');
     const incomingCallCard = $('incomingCallCard');
     const incomingCallAvatar = $('incomingCallAvatar');
     const incomingCallTitle = $('incomingCallTitle');
@@ -5728,6 +5772,10 @@
     const incomingCallDecline = $('incomingCallDecline');
     const dmCallButton = $('dmCallBtn');
     let callInboxUnsub = null;
+    let groupCallInviteUnsub = null;
+    let seenGroupCallInvites = new Set();
+    let groupVoiceCall = null;
+    let voiceGroupModalMode = 'create';
     let incomingVoiceCall = null;
     let incomingCallNotification = null;
     let activeVoiceCall = null;
@@ -5791,17 +5839,19 @@
       const partner = call.remoteKey;
       const name = getDisplayName(partner, allUsersCache[partner] || { username: partner });
       voiceCallStatus.textContent = status === 'connected' ? `Connected · ${name}` : status === 'calling' ? `Calling ${name}…` : `Connecting · ${name}…`;
+      voiceCallAvatar.style.display = '';
       setCallAvatar(voiceCallAvatar, partner);
+      voiceCallInvite.hidden = true;
       voiceCallBar.hidden = false;
     }
 
     function playRemoteAudio() {
       voiceRemoteAudio.muted = false;
       voiceRemoteAudio.volume = 1;
-      const playback = voiceRemoteAudio.play();
-      if (playback && typeof playback.then === 'function') {
-        playback.then(() => voiceCallEnableAudio.classList.remove('visible')).catch(() => voiceCallEnableAudio.classList.add('visible'));
-      }
+      const playbacks = [voiceRemoteAudio, ...remoteCallVideoTiles.querySelectorAll('audio')].map(audio => audio.play());
+      Promise.all(playbacks.map(playback => playback && typeof playback.then === 'function' ? playback : Promise.resolve()))
+        .then(() => voiceCallEnableAudio.classList.remove('visible'))
+        .catch(() => voiceCallEnableAudio.classList.add('visible'));
     }
 
     function markCallConnected(call) {
@@ -5874,7 +5924,8 @@
         bundlePolicy: 'max-bundle'
       });
       call.pc = peer;
-      call.stream.getTracks().forEach(track => peer.addTrack(track, call.stream));
+      call.stream.getAudioTracks().forEach(track => peer.addTrack(track, call.stream));
+      call.videoSender = peer.addTransceiver('video', { direction: 'sendrecv' }).sender;
       peer.onicecandidate = event => {
         if (event.candidate && !call.ending) {
           push(ref(db, `calls/${call.callId}/${localSide}`), event.candidate.toJSON()).catch(error => console.warn('Could not send voice-call ICE candidate:', error));
@@ -5882,6 +5933,14 @@
       };
       peer.ontrack = event => {
         const stream = event.streams?.[0] || new MediaStream([event.track]);
+        if (event.track.kind === 'video') {
+          const tile = ensureRemoteVideoTile(call.remoteKey, call.remoteKey);
+          tile.video.srcObject = stream;
+          tile.empty.hidden = true;
+          event.track.addEventListener('ended', () => { tile.video.srcObject = null; tile.empty.hidden = false; }, { once: true });
+          callVideoGrid.hidden = false;
+          return;
+        }
         voiceRemoteAudio.srcObject = stream;
         voiceRemoteAudio.muted = false;
         voiceRemoteAudio.volume = 1;
@@ -5913,10 +5972,368 @@
       return peer;
     }
 
+    function ensureRemoteVideoTile(username, roomKey = username) {
+      const key = String(roomKey || username).toLowerCase();
+      let tile = [...remoteCallVideoTiles.children].find(node => node.dataset.videoKey === key);
+      if (tile) return { tile, video: tile.querySelector('video'), empty: tile.querySelector('.call-video-empty'), audio: tile.querySelector('audio') };
+      tile = document.createElement('div');
+      tile.className = 'call-video-tile';
+      tile.dataset.videoKey = key;
+      const video = document.createElement('video');
+      video.autoplay = true;
+      video.playsInline = true;
+      video.muted = true;
+      const empty = document.createElement('span');
+      empty.className = 'call-video-empty';
+      empty.textContent = 'Camera off';
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'call-video-name';
+      name.textContent = getDisplayName(username, allUsersCache[String(username).toLowerCase()] || { username });
+      name.addEventListener('click', () => openProfile(username));
+      const audio = document.createElement('audio');
+      audio.autoplay = true;
+      audio.playsInline = true;
+      audio.hidden = true;
+      tile.append(video, empty, name, audio);
+      remoteCallVideoTiles.appendChild(tile);
+      return { tile, video, empty, audio };
+    }
+
+    function clearCallVideoTiles() {
+      localCallVideo.srcObject = null;
+      remoteCallVideoTiles.replaceChildren();
+      callVideoGrid.hidden = true;
+      localCallVideoEmpty.hidden = false;
+      voiceCallCamera.textContent = 'Turn camera on';
+      voiceCallCamera.classList.remove('muted');
+      voiceCallCamera.setAttribute('aria-pressed', 'false');
+      voiceCallInvite.hidden = true;
+    }
+
+    async function toggleCallCamera() {
+      const call = groupVoiceCall || activeVoiceCall;
+      if (!call) return;
+      if (call.cameraTrack) {
+        const track = call.cameraTrack;
+        call.cameraTrack = null;
+        const senders = groupVoiceCall
+          ? [...groupVoiceCall.peers.values()].map(state => state.videoSender).filter(Boolean)
+          : [call.videoSender].filter(Boolean);
+        await Promise.all(senders.map(sender => sender.replaceTrack(null).catch(() => {})));
+        track.stop();
+        localCallVideo.srcObject = null;
+        localCallVideoEmpty.hidden = false;
+        voiceCallCamera.textContent = 'Turn camera on';
+        voiceCallCamera.classList.remove('muted');
+        voiceCallCamera.setAttribute('aria-pressed', 'false');
+        if (!groupVoiceCall && ![...remoteCallVideoTiles.children].some(tile => tile.querySelector('video')?.srcObject)) callVideoGrid.hidden = true;
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia) { showToast('Camera is not available in this browser.', true); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        const track = stream.getVideoTracks()[0];
+        if (!track) throw new Error('No camera track was returned.');
+        call.cameraTrack = track;
+        localCallVideo.srcObject = new MediaStream([track]);
+        localCallVideoEmpty.hidden = true;
+        callVideoGrid.hidden = false;
+        const senders = groupVoiceCall
+          ? [...groupVoiceCall.peers.values()].map(state => state.videoSender).filter(Boolean)
+          : [call.videoSender].filter(Boolean);
+        await Promise.all(senders.map(sender => sender.replaceTrack(track)));
+        voiceCallCamera.textContent = 'Turn camera off';
+        voiceCallCamera.classList.add('muted');
+        voiceCallCamera.setAttribute('aria-pressed', 'true');
+        track.addEventListener('ended', () => { if (call.cameraTrack === track) toggleCallCamera(); }, { once: true });
+      } catch (error) {
+        call.cameraTrack?.stop();
+        call.cameraTrack = null;
+        localCallVideo.srcObject = null;
+        localCallVideoEmpty.hidden = false;
+        showToast('Could not start the camera. Check browser permissions and camera access.', true);
+      }
+    }
+
+    function openVoiceGroupDialog(mode = 'create') {
+      if (!currentUser) return;
+      if (mode === 'create' && (activeVoiceCall || groupVoiceCall || incomingVoiceCall || callStarting)) {
+        showToast('Leave your current call before starting another.', true);
+        return;
+      }
+      if (mode === 'invite' && !groupVoiceCall) return;
+      voiceGroupModalMode = mode;
+      const me = currentUser.username.toLowerCase();
+      const candidates = friends.map(friend => typeof friend === 'string' ? friend : friend.name)
+        .filter(Boolean).map(name => String(name).toLowerCase())
+        .filter((name, index, list) => name !== me && list.indexOf(name) === index && (!groupVoiceCall || !groupVoiceCall.members[name]));
+      voiceGroupModalTitle.textContent = mode === 'create' ? 'Start a group voice call' : 'Invite friends to the call';
+      voiceGroupModalHelp.textContent = mode === 'create'
+        ? 'Choose friends to invite. They can accept and join, and everyone can turn on their camera.'
+        : 'Select friends to send a secure call invitation.';
+      voiceGroupModalSubmit.textContent = mode === 'create' ? 'Start call & invite' : 'Send invitations';
+      voiceGroupFriendPicker.replaceChildren();
+      if (!candidates.length) {
+        const empty = document.createElement('div');
+        empty.className = 'group-picker-empty';
+        empty.textContent = friends.length ? 'All your friends are already in this call.' : 'Add friends first to invite them to a call.';
+        voiceGroupFriendPicker.appendChild(empty);
+      } else candidates.forEach(key => {
+        const label = document.createElement('label');
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.value = key;
+        const avatar = document.createElement('span');
+        avatar.className = 'avatar';
+        avatar.style.width = '30px';
+        avatar.style.height = '30px';
+        avatar.style.fontSize = '.75rem';
+        setAvatar(avatar, key, allUsersCache[key]);
+        const text = document.createElement('span');
+        text.textContent = `${getDisplayName(key, allUsersCache[key] || {})} (@${key})`;
+        label.append(check, avatar, text);
+        voiceGroupFriendPicker.appendChild(label);
+      });
+      openModal(voiceGroupModal);
+    }
+
+    async function submitVoiceGroupDialog() {
+      if (!currentUser) return;
+      const selected = [...voiceGroupFriendPicker.querySelectorAll('input:checked')].map(input => input.value);
+      if (voiceGroupModalMode === 'create' && selected.length < 1) {
+        showToast('Choose at least one friend to invite.', true);
+        return;
+      }
+      if (voiceGroupModalMode === 'invite' && !selected.length) {
+        showToast('Choose at least one friend to invite.', true);
+        return;
+      }
+      voiceGroupModalSubmit.disabled = true;
+      try {
+        if (voiceGroupModalMode === 'create') {
+          if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) throw new Error('Group calls are not supported in this browser.');
+          const roomRef = push(ref(db, 'groupCalls'));
+          await set(roomRef, { createdBy: currentUser.username.toLowerCase(), createdAt: Date.now(), members: { [currentUser.username.toLowerCase()]: true } });
+          closeModal(voiceGroupModal);
+          await joinGroupVoiceCall(roomRef.key);
+          await sendGroupCallInvites(roomRef.key, selected);
+        } else if (groupVoiceCall) {
+          await sendGroupCallInvites(groupVoiceCall.id, selected);
+          closeModal(voiceGroupModal);
+        }
+      } catch (error) {
+        console.error('Could not start or invite to group call:', error);
+        showToast(error.message || 'Could not start the group call.', true);
+      } finally { voiceGroupModalSubmit.disabled = false; }
+    }
+
+    async function sendGroupCallInvites(roomId, usernames) {
+      if (!currentUser || !roomId) return;
+      const sender = currentUser.username.toLowerCase();
+      const updates = {};
+      usernames.forEach(key => { updates[`groupCallInvites/${key}/${roomId}`] = { roomId, from: sender, at: Date.now() }; });
+      await update(ref(db), updates);
+      showToast(`Invited ${usernames.length} friend${usernames.length === 1 ? '' : 's'} to the call.`);
+    }
+
+    async function receiveGroupCallInvite(roomId, invitation) {
+      if (!currentUser || !roomId || seenGroupCallInvites.has(roomId)) return;
+      seenGroupCallInvites.add(roomId);
+      const room = (await get(ref(db, `groupCalls/${roomId}`))).val();
+      if (!room || !room.members || !Object.keys(room.members).length) {
+        remove(ref(db, `groupCallInvites/${currentUser.username.toLowerCase()}/${roomId}`)).catch(() => {});
+        return;
+      }
+      const from = String(invitation?.from || room.createdBy || 'friend').toLowerCase();
+      const display = getDisplayName(from, allUsersCache[from] || { username: from });
+      const join = await showConfirm({
+        title: 'Group voice call',
+        message: `${display} (@${from}) invited you to join a group voice call. Join with your microphone?`,
+        confirmLabel: 'Join call'
+      });
+      const invitePath = `groupCallInvites/${currentUser.username.toLowerCase()}/${roomId}`;
+      if (join && !activeVoiceCall && !groupVoiceCall && !incomingVoiceCall && !callStarting) {
+        try {
+          await joinGroupVoiceCall(roomId);
+          await remove(ref(db, invitePath));
+        } catch (error) { showToast(error.message || 'Could not join the group call.', true); }
+      } else {
+        await remove(ref(db, invitePath)).catch(() => {});
+        if (join) showToast('You are already in a call. Leave it before joining another.', true);
+      }
+      seenGroupCallInvites.delete(roomId);
+    }
+
+    async function joinGroupVoiceCall(roomId) {
+      if (!currentUser || activeVoiceCall || groupVoiceCall || incomingVoiceCall || callStarting) throw new Error('Leave your current call before joining another.');
+      callStarting = true;
+      let stream;
+      try {
+        stream = await getMicrophoneStream();
+        const me = currentUser.username.toLowerCase();
+        const room = (await get(ref(db, `groupCalls/${roomId}`))).val();
+        if (!room || !room.members || !Object.keys(room.members).length) throw new Error('This group call has ended.');
+        const memberRef = ref(db, `groupCalls/${roomId}/members/${me}`);
+        await set(memberRef, true);
+        const call = { id: roomId, stream, cameraTrack: null, members: { ...(room.members || {}), [me]: true }, peers: new Map(), unsubs: [], ending: false, connectedAt: Date.now() };
+        groupVoiceCall = call;
+        call.memberRef = memberRef;
+        call.disconnectRef = memberRef;
+        await onDisconnect(memberRef).remove();
+        call.unsubs.push(onValue(ref(db, `groupCalls/${roomId}/members`), snapshot => syncGroupCallMembers(snapshot.val() || {})));
+        voiceCallAvatar.style.display = 'none';
+        voiceCallStatus.textContent = 'Group voice call';
+        voiceCallTimer.textContent = '00:00';
+        voiceCallMute.textContent = 'Mute';
+        voiceCallMute.classList.remove('muted');
+        voiceCallInvite.hidden = false;
+        callVideoGrid.hidden = false;
+        remoteCallVideoTiles.replaceChildren();
+        call.durationTimer = setInterval(() => {
+          if (groupVoiceCall === call && !call.ending) voiceCallTimer.textContent = formatCallDuration(Math.floor((Date.now() - call.connectedAt) / 1000));
+        }, 1000);
+        syncGroupCallMembers(call.members);
+      } catch (error) {
+        stream?.getTracks().forEach(track => track.stop());
+        throw error;
+      } finally { callStarting = false; }
+    }
+
+    function syncGroupCallMembers(members) {
+      const call = groupVoiceCall;
+      if (!call || call.ending) return;
+      const me = currentUser.username.toLowerCase();
+      call.members = members || {};
+      const activeKeys = Object.keys(call.members).filter(key => key !== me);
+      for (const [key, state] of call.peers) {
+        if (!call.members[key]) {
+          state.unsubs.forEach(unsub => { try { unsub(); } catch {} });
+          state.pc.close();
+          call.peers.delete(key);
+          document.querySelector(`[data-video-key="${key}"]`)?.remove();
+        }
+      }
+      activeKeys.forEach(key => {
+        const tile = ensureRemoteVideoTile(key, key);
+        tile.tile.querySelector('.call-video-name').textContent = getDisplayName(key, allUsersCache[key] || { username: key });
+        if (!call.peers.has(key)) createGroupPeer(key);
+      });
+      const memberCount = Object.keys(call.members).length;
+      voiceCallStatus.textContent = `Group voice call · ${memberCount} participant${memberCount === 1 ? '' : 's'}`;
+    }
+
+    async function createGroupPeer(remoteKey) {
+      const call = groupVoiceCall;
+      const me = currentUser.username.toLowerCase();
+      const peerKey = [me, remoteKey].sort().join('__');
+      const localIsOfferer = me < remoteKey;
+      const path = `groupCalls/${call.id}/peers/${peerKey}`;
+      const peer = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+        ], iceCandidatePoolSize: 8, bundlePolicy: 'max-bundle'
+      });
+      const state = { pc: peer, unsubs: [], pending: [], chain: Promise.resolve(), videoSender: null, remoteKey, handling: false };
+      call.peers.set(remoteKey, state);
+      call.stream.getAudioTracks().forEach(track => peer.addTrack(track, call.stream));
+      state.videoSender = peer.addTransceiver('video', { direction: 'sendrecv' }).sender;
+      if (call.cameraTrack) await state.videoSender.replaceTrack(call.cameraTrack);
+      peer.ontrack = event => {
+        const stream = event.streams?.[0] || new MediaStream([event.track]);
+        const tile = ensureRemoteVideoTile(remoteKey, remoteKey);
+        if (event.track.kind === 'video') {
+          tile.video.srcObject = stream;
+          tile.empty.hidden = true;
+          event.track.addEventListener('ended', () => { tile.video.srcObject = null; tile.empty.hidden = false; }, { once: true });
+        } else {
+          tile.audio.srcObject = stream;
+          tile.audio.play().catch(() => {});
+        }
+      };
+      peer.onicecandidate = event => {
+        if (event.candidate && !call.ending) push(ref(db, `${path}/${localIsOfferer ? 'callerCandidates' : 'calleeCandidates'}`), event.candidate.toJSON()).catch(error => console.warn('Group-call ICE candidate failed:', error));
+      };
+      const receiveCandidate = candidate => {
+        if (!candidate || call.ending || groupVoiceCall !== call) return;
+        const add = async () => {
+          if (!peer.remoteDescription) { state.pending.push(candidate); return; }
+          try { await peer.addIceCandidate(new RTCIceCandidate(candidate)); } catch (error) { console.warn('Could not add group-call candidate:', error); }
+        };
+        state.chain = state.chain.then(add);
+      };
+      const flush = async () => {
+        while (state.pending.length && !call.ending) {
+          const batch = state.pending.splice(0);
+          for (const item of batch) await receiveCandidate(item);
+        }
+        await state.chain;
+      };
+      const remoteSide = localIsOfferer ? 'calleeCandidates' : 'callerCandidates';
+      state.unsubs.push(onChildAdded(ref(db, `${path}/${remoteSide}`), snap => receiveCandidate(snap.val())));
+      if (localIsOfferer) {
+        try {
+          const offer = await peer.createOffer();
+          await peer.setLocalDescription(offer);
+          await set(ref(db, `${path}/offer`), { type: peer.localDescription.type, sdp: peer.localDescription.sdp });
+          state.unsubs.push(onValue(ref(db, `${path}/answer`), async snap => {
+            const answer = snap.val();
+            if (!answer || peer.remoteDescription || call.ending) return;
+            try { await peer.setRemoteDescription(new RTCSessionDescription(answer)); await flush(); }
+            catch (error) { console.warn('Could not apply group-call answer:', error); }
+          }));
+        } catch (error) { console.error('Could not create group-call offer:', error); }
+      } else {
+        state.unsubs.push(onValue(ref(db, `${path}/offer`), async snap => {
+          const offer = snap.val();
+          if (!offer || peer.remoteDescription || state.handling || call.ending) return;
+          state.handling = true;
+          try {
+            await peer.setRemoteDescription(new RTCSessionDescription(offer));
+            await flush();
+            const answer = await peer.createAnswer();
+            await peer.setLocalDescription(answer);
+            await set(ref(db, `${path}/answer`), { type: peer.localDescription.type, sdp: peer.localDescription.sdp });
+          } catch (error) { console.error('Could not answer group call:', error); }
+          finally { state.handling = false; }
+        }));
+      }
+    }
+
+    async function leaveGroupVoiceCall(silent = false) {
+      const call = groupVoiceCall;
+      if (!call || call.ending) return;
+      call.ending = true;
+      groupVoiceCall = null;
+      clearInterval(call.durationTimer);
+      call.unsubs.forEach(unsub => { try { unsub(); } catch {} });
+      for (const state of call.peers.values()) {
+        state.unsubs.forEach(unsub => { try { unsub(); } catch {} });
+        try { state.pc.close(); } catch {}
+      }
+      call.peers.clear();
+      call.cameraTrack?.stop();
+      call.stream.getTracks().forEach(track => track.stop());
+      try { await onDisconnect(call.memberRef).cancel(); } catch {}
+      try { await remove(call.memberRef); } catch {}
+      const remaining = (await get(ref(db, `groupCalls/${call.id}/members`))).val() || {};
+      if (!Object.keys(remaining).length) remove(ref(db, `groupCalls/${call.id}`)).catch(() => {});
+      voiceCallBar.hidden = true;
+      voiceCallAvatar.style.display = '';
+      voiceRemoteAudio.pause();
+      voiceRemoteAudio.srcObject = null;
+      clearCallVideoTiles();
+      if (!silent) showToast('You left the group call.');
+    }
+
     async function startVoiceCall(friendKey) {
       const target = String(friendKey || '').toLowerCase();
       if (!currentUser || !target || target === currentUser.username.toLowerCase()) return;
-      if (activeVoiceCall || incomingVoiceCall || callStarting) { showToast('You are already in a call.', true); return; }
+      if (activeVoiceCall || groupVoiceCall || incomingVoiceCall || callStarting) { showToast('You are already in a call.', true); return; }
       // Presence can briefly lag behind a user's actual connection. Let the call
       // invite reach them rather than rejecting a valid call based on stale status.
       if (!window.RTCPeerConnection || !navigator.mediaDevices?.getUserMedia) { showToast('Voice calls are not supported in this browser.', true); return; }
@@ -5973,19 +6390,25 @@
       } finally { callStarting = false; }
     }
 
-    function startWatchingCallInbox() {
+        function startWatchingCallInbox() {
       stopWatchingCallInbox();
       if (!currentUser) return;
       seenCallInvites = new Set();
       const me = currentUser.username.toLowerCase();
-            callInboxUnsub = onChildAdded(ref(db, `callInbox/${me}`), snapshot => {
+      callInboxUnsub = onChildAdded(ref(db, `callInbox/${me}`), snapshot => {
         receiveCallInvite(snapshot.key, snapshot.val());
       }, error => console.error('Call inbox listener error:', error));
+      seenGroupCallInvites = new Set();
+      groupCallInviteUnsub = onChildAdded(ref(db, `groupCallInvites/${me}`), snapshot => {
+        receiveGroupCallInvite(snapshot.key, snapshot.val());
+      }, error => console.error('Group call invite listener error:', error));
     }
 
     function stopWatchingCallInbox() {
       if (callInboxUnsub) { callInboxUnsub(); callInboxUnsub = null; }
+      if (groupCallInviteUnsub) { groupCallInviteUnsub(); groupCallInviteUnsub = null; }
       seenCallInvites.clear();
+      seenGroupCallInvites.clear();
     }
 
     async function receiveCallInvite(inviteKey, invite) {
@@ -5995,7 +6418,7 @@
        seenCallInvites.add(id);
        const me = currentUser?.username.toLowerCase();
        if (Date.now() - Number(invite.at || 0) > 35000) { rejectCallRecord(id, 'timeout'); return; }
-       if (activeVoiceCall || incomingVoiceCall || callStarting) { rejectCallRecord(id, 'busy'); remove(ref(db, `callInbox/${me}/${inviteKey}`)).catch(() => {}); return; }
+               if (activeVoiceCall || groupVoiceCall || incomingVoiceCall || callStarting) { rejectCallRecord(id, 'busy'); remove(ref(db, `callInbox/${me}/${inviteKey}`)).catch(() => {}); return; }
        try {
          const callSnap = await get(ref(db, `calls/${id}`));
          const data = callSnap.val();
@@ -6125,8 +6548,10 @@
       clearInterval(call.durationTimer);
       stopRingtone();
       voiceCallBar.hidden = true;
+      voiceCallAvatar.style.display = '';
       voiceRemoteAudio.pause();
       voiceRemoteAudio.srcObject = null;
+      clearCallVideoTiles();
       call.unsubs.forEach(unsub => { try { unsub(); } catch {} });
       if (call.pc) {
         call.pc.onicecandidate = null;
@@ -6153,17 +6578,23 @@
     });
     incomingCallAnswer.addEventListener('click', answerVoiceCall);
     incomingCallDecline.addEventListener('click', () => dismissIncomingCall('declined'));
-        voiceCallHangup.addEventListener('click', () => endVoiceCall('hangup'));
+        voiceCallHangup.addEventListener('click', () => groupVoiceCall ? leaveGroupVoiceCall() : endVoiceCall('hangup'));
     voiceCallEnableAudio.addEventListener('click', () => playRemoteAudio());
     voiceCallMute.addEventListener('click', () => {
-
-      const tracks = activeVoiceCall?.stream?.getAudioTracks() || [];
+      const tracks = (groupVoiceCall || activeVoiceCall)?.stream?.getAudioTracks() || [];
       if (!tracks.length) return;
       const enabled = !tracks[0].enabled;
       tracks.forEach(track => { track.enabled = enabled; });
       voiceCallMute.textContent = enabled ? 'Mute' : 'Unmute';
       voiceCallMute.classList.toggle('muted', !enabled);
     });
+    voiceCallCamera.addEventListener('click', toggleCallCamera);
+    voiceCallInvite.addEventListener('click', () => openVoiceGroupDialog('invite'));
+    createVoiceGroupBtn.addEventListener('click', () => openVoiceGroupDialog('create'));
+    voiceGroupModalClose.addEventListener('click', () => closeModal(voiceGroupModal));
+    voiceGroupModal.addEventListener('click', event => { if (event.target === voiceGroupModal) closeModal(voiceGroupModal); });
+    voiceGroupModalSubmit.addEventListener('click', submitVoiceGroupDialog);
+    localCallVideoName.addEventListener('click', () => currentUser && openProfile(currentUser.username));
 
     boot();
   </script>
